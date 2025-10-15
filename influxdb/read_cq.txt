@@ -1,0 +1,18 @@
+CREATE continuous query read_stats_rates_fs_pool_usage_10s ON gpfs BEGIN 
+	SELECT
+		sum("bytes_s") AS bytes_s,
+		sum("ops_s") AS ops_s,
+		sum("wait_time_s") AS wait_time_s
+	INTO read_stats_rates_fs_pool_usage_10s
+	FROM (
+		SELECT
+			non_negative_derivative(last(bytes), 1s) AS bytes_s,
+			non_negative_derivative(last(ops), 1s) AS ops_s,
+			non_negative_derivative(last(wait_time), 1s) AS wait_time_s
+		FROM gpfs."default".read_stats
+		WHERE time > now() - 20s 
+		GROUP BY time(10s), *
+	)
+	WHERE time > now() - 20s
+	GROUP BY time(10s), fs, pool, usage
+END
